@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Machine History Card System</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://unpkg.com/qrcode@1.5.3/build/qrcode.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --primary: #1a56db;
+    --primary-light: #e8f0fe;
+    --primary-dark: #1039a8;
+    --success: #0a7c59;
+    --success-light: #dcfce7;
+    --warning: #b45309;
+    --warning-light: #fef3c7;
+    --danger: #be2323;
+    --danger-light: #fee2e2;
+    --info: #0369a1;
+    --info-light: #e0f2fe;
+    --gray-50: #f9fafb;
+    --gray-100: #f3f4f6;
+    --gray-200: #e5e7eb;
+    --gray-300: #d1d5db;
+    --gray-400: #9ca3af;
+    --gray-500: #6b7280;
+    --gray-600: #4b5563;
+    --gray-700: #374151;
+    --gray-800: #1f2937;
+    --gray-900: #111827;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
+    --shadow-md: 0 4px 12px rgba(0,0,0,0.08), 0 2px 4px rgba(0,0,0,0.04);
+  }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #f0f4f8;
+    color: var(--gray-800);
+    min-height: 100vh;
+    -webkit-font-smoothing: antialiased;
+  }
+  #root { max-width: 480px; margin: 0 auto; min-height: 100vh; background: #fff; position: relative; box-shadow: 0 0 40px rgba(0,0,0,0.12); }
+
+  /* Nav */
+  .nav { background: var(--primary); color: #fff; padding: 0; position: sticky; top: 0; z-index: 100; }
+  .nav-header { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+  .nav-back { background: rgba(255,255,255,0.15); border: none; color: #fff; border-radius: 8px; padding: 6px 10px; cursor: pointer; font-size: 14px; font-family: inherit; display: flex; align-items: center; gap: 4px; }
+  .nav-title { font-size: 17px; font-weight: 600; flex: 1; }
+  .nav-tabs { display: flex; border-top: 1px solid rgba(255,255,255,0.15); }
+  .nav-tab { flex: 1; background: none; border: none; color: rgba(255,255,255,0.7); padding: 10px 4px; font-size: 11px; font-family: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; transition: all 0.15s; }
+  .nav-tab.active { color: #fff; border-bottom: 2px solid #fff; }
+  .nav-tab svg { width: 18px; height: 18px; }
+
+  /* Cards */
+  .card { background: #fff; border-radius: var(--radius-lg); border: 1px solid var(--gray-200); box-shadow: var(--shadow-sm); overflow: hidden; }
+  .card + .card { margin-top: 12px; }
+
+  /* Machine list */
+  .machine-card { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; border-bottom: 1px solid var(--gray-100); transition: background 0.15s; }
+  .machine-card:last-child { border-bottom: none; }
+  .machine-card:hover { background: var(--gray-50); }
+  .machine-img { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; background: var(--primary-light); display: flex; align-items: center; justify-content: center; font-size: 24px; flex-shrink: 0; overflow: hidden; }
+  .machine-info { flex: 1; min-width: 0; }
+  .machine-name { font-weight: 600; font-size: 15px; color: var(--gray-900); }
+  .machine-id { font-size: 12px; color: var(--gray-400); font-family: 'DM Mono', monospace; margin-top: 2px; }
+  .machine-chevron { color: var(--gray-300); }
+
+  /* Status badges */
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 500; }
+  .badge-running { background: var(--success-light); color: var(--success); }
+  .badge-breakdown { background: var(--danger-light); color: var(--danger); }
+  .badge-maintenance { background: var(--warning-light); color: var(--warning); }
+  .badge-open { background: var(--danger-light); color: var(--danger); }
+  .badge-inprogress { background: var(--info-light); color: var(--info); }
+  .badge-completed { background: var(--success-light); color: var(--success); }
+  .badge-dot::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+
+  /* Sections */
+  .page { padding: 16px; padding-bottom: 80px; }
+  .section-title { font-size: 13px; font-weight: 600; color: var(--gray-400); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; margin-top: 20px; }
+  .section-title:first-child { margin-top: 0; }
+
+  /* Detail rows */
+  .detail-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--gray-100); }
+  .detail-row:last-child { border-bottom: none; }
+  .detail-label { font-size: 13px; color: var(--gray-400); min-width: 110px; padding-top: 1px; }
+  .detail-value { font-size: 14px; color: var(--gray-800); font-weight: 500; flex: 1; }
+
+  /* Machine detail header */
+  .machine-detail-img { width: 100%; height: 180px; object-fit: cover; background: var(--primary-light); display: flex; align-items: center; justify-content: center; font-size: 64px; }
+  .machine-detail-header { padding: 16px; background: #fff; }
+  .machine-detail-name { font-size: 22px; font-weight: 700; color: var(--gray-900); }
+  .machine-detail-id { font-size: 13px; color: var(--gray-400); font-family: 'DM Mono', monospace; margin-top: 4px; }
+
+  /* Form */
+  .form-group { margin-bottom: 16px; }
+  .form-label { font-size: 13px; font-weight: 600; color: var(--gray-600); margin-bottom: 6px; display: block; }
+  .form-control { width: 100%; padding: 10px 12px; border: 1.5px solid var(--gray-200); border-radius: var(--radius-sm); font-size: 14px; font-family: inherit; color: var(--gray-800); background: #fff; outline: none; transition: border-color 0.15s; }
+  .form-control:focus { border-color: var(--primary); }
+  textarea.form-control { resize: vertical; min-height: 90px; }
+  select.form-control { appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236b7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 11px 20px; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; font-family: inherit; cursor: pointer; border: none; transition: all 0.15s; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-outline { background: #fff; color: var(--primary); border: 1.5px solid var(--primary); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+  .btn-block { width: 100%; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-success { background: var(--success); color: #fff; }
+
+  /* QR modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 200; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .modal { background: #fff; border-radius: var(--radius-lg); padding: 24px; max-width: 320px; width: 100%; text-align: center; box-shadow: var(--shadow-md); }
+  .modal-title { font-size: 17px; font-weight: 700; margin-bottom: 4px; }
+  .modal-sub { font-size: 13px; color: var(--gray-400); margin-bottom: 16px; }
+  .modal canvas, .modal img { border-radius: 8px; }
+  .modal-close { margin-top: 16px; }
+
+  /* Dashboard stats */
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stat-card { background: #fff; border-radius: var(--radius-md); border: 1px solid var(--gray-200); padding: 16px; }
+  .stat-label { font-size: 12px; color: var(--gray-400); font-weight: 500; margin-bottom: 6px; }
+  .stat-value { font-size: 28px; font-weight: 700; color: var(--gray-900); }
+  .stat-value.blue { color: var(--primary); }
+  .stat-value.green { color: var(--success); }
+  .stat-value.red { color: var(--danger); }
+  .stat-value.amber { color: var(--warning); }
+
+  /* History table */
+  .history-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .history-table th { text-align: left; padding: 10px 12px; background: var(--gray-50); color: var(--gray-500); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--gray-200); }
+  .history-table td { padding: 10px 12px; border-bottom: 1px solid var(--gray-100); color: var(--gray-700); vertical-align: top; }
+  .history-table tr:last-child td { border-bottom: none; }
+  .overflow-x { overflow-x: auto; border-radius: var(--radius-md); border: 1px solid var(--gray-200); }
+
+  /* Photo upload */
+  .photo-upload { border: 2px dashed var(--gray-200); border-radius: var(--radius-sm); padding: 24px; text-align: center; cursor: pointer; transition: border-color 0.15s; }
+  .photo-upload:hover { border-color: var(--primary); }
+  .photo-upload input { display: none; }
+  .photo-upload-text { font-size: 13px; color: var(--gray-400); margin-top: 8px; }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 40px 20px; color: var(--gray-400); }
+  .empty-icon { font-size: 40px; margin-bottom: 12px; }
+  .empty-text { font-size: 14px; }
+
+  /* Update form */
+  .update-form { background: var(--gray-50); border-radius: var(--radius-md); padding: 14px; margin-top: 12px; border: 1px solid var(--gray-200); }
+
+  /* Bottom safe area */
+  .bottom-nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; background: #fff; border-top: 1px solid var(--gray-200); display: flex; z-index: 99; box-shadow: 0 -2px 10px rgba(0,0,0,0.06); }
+  .bottom-tab { flex: 1; background: none; border: none; padding: 10px 4px 14px; font-size: 10px; font-family: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--gray-400); transition: color 0.15s; }
+  .bottom-tab.active { color: var(--primary); }
+  .bottom-tab svg { width: 22px; height: 22px; }
+
+  .tag { display: inline-block; background: var(--primary-light); color: var(--primary); font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 6px; font-family: 'DM Mono', monospace; }
+
+  /* Toast */
+  .toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); background: var(--gray-900); color: #fff; padding: 10px 20px; border-radius: 30px; font-size: 13px; z-index: 300; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; }
+
+  .complaint-item { background: #fff; border-radius: var(--radius-md); border: 1px solid var(--gray-200); padding: 14px; margin-bottom: 10px; }
+  .complaint-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+  .complaint-problem { font-size: 14px; color: var(--gray-700); margin-bottom: 6px; }
+  .complaint-meta { font-size: 12px; color: var(--gray-400); }
+  .complaint-action { font-size: 12px; color: var(--gray-500); margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--gray-100); }
+
+  @media print { .bottom-nav, .nav-tab { display: none !important; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" class="toast"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useCallback } = React;
+
+// ── CONSTANTS ──────────────────────────────────────────────────────────────
+const MACHINES = [
+  { id: 'MCH-001', name: 'Roti Making Machine', emoji: '🫓', location: 'Kitchen Block A', installDate: '2021-03-15', status: 'Running' },
+  { id: 'MCH-002', name: 'Boiler',               emoji: '♨️', location: 'Utility Room B',  installDate: '2019-07-20', status: 'Running' },
+  { id: 'MCH-003', name: 'Cauldron',              emoji: '🪣', location: 'Kitchen Block B', installDate: '2020-11-10', status: 'Maintenance' },
+  { id: 'MCH-004', name: 'Rice Cleaning Machine', emoji: '🌾', location: 'Processing Unit', installDate: '2022-01-05', status: 'Running' },
+  { id: 'MCH-005', name: 'Fryer Machine',         emoji: '🍳', location: 'Kitchen Block A', installDate: '2021-08-30', status: 'Breakdown' },
+];
+
+const SAMPLE_COMPLAINTS = [
+  { id: 'C001', machineId: 'MCH-001', date: '2025-04-10', problem: 'Dough roller not rotating smoothly, unusual grinding noise.', reportedBy: 'Ramesh Kumar', status: 'Completed', actionTaken: 'Replaced worn-out roller bearing and lubricated gears.' },
+  { id: 'C002', machineId: 'MCH-002', date: '2025-05-02', problem: 'Pressure gauge showing fluctuating readings.', reportedBy: 'Suresh Patel', status: 'Completed', actionTaken: 'Calibrated pressure sensor, tightened pipe fittings.' },
+  { id: 'C003', machineId: 'MCH-003', date: '2025-05-18', problem: 'Stirrer motor making loud noise and overheating.', reportedBy: 'Anita Shah', status: 'In Progress', actionTaken: 'Ordered replacement motor. Temporary fix applied.' },
+  { id: 'C004', machineId: 'MCH-004', date: '2025-05-25', problem: 'Sieve mesh torn, rice mixing with husk.', reportedBy: 'Mohan Joshi', status: 'Completed', actionTaken: 'Replaced sieve mesh with new stainless steel mesh.' },
+  { id: 'C005', machineId: 'MCH-005', date: '2025-06-01', problem: 'Heating element failure — fryer not reaching target temperature.', reportedBy: 'Priya Mehta', status: 'Open', actionTaken: '' },
+  { id: 'C006', machineId: 'MCH-001', date: '2025-06-03', problem: 'Conveyor belt slipping occasionally.', reportedBy: 'Deepak Rao', status: 'Open', actionTaken: '' },
+  { id: 'C007', machineId: 'MCH-002', date: '2025-06-05', problem: 'Safety valve leaking steam.', reportedBy: 'Kiran Desai', status: 'In Progress', actionTaken: 'Gasket replacement in progress.' },
+];
+
+// ── LOCAL STORAGE ──────────────────────────────────────────────────────────
+const getComplaints = () => {
+  try { return JSON.parse(localStorage.getItem('mhcs_complaints') || 'null') || SAMPLE_COMPLAINTS; }
+  catch { return SAMPLE_COMPLAINTS; }
+};
+const saveComplaints = (data) => localStorage.setItem('mhcs_complaints', JSON.stringify(data));
+const getMachineStatus = () => {
+  try { return JSON.parse(localStorage.getItem('mhcs_status') || 'null') || {}; }
+  catch { return {}; }
+};
+const saveMachineStatus = (data) => localStorage.setItem('mhcs_status', JSON.stringify(data));
+
+// ── HELPERS ────────────────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2500);
+}
+
+function BadgeStatus({ status }) {
+  const map = { Running: 'badge-running', Breakdown: 'badge-breakdown', Maintenance: 'badge-maintenance', Open: 'badge-open', 'In Progress': 'badge-inprogress', Completed: 'badge-completed' };
+  return <span className={`badge badge-dot ${map[status] || 'badge-open'}`}>{status}</span>;
+}
+
+// ── QR MODAL ───────────────────────────────────────────────────────────────
+function QRModal({ machine, onClose }) {
+  const canvasRef = useRef(null);
+  const url = `${window.location.href.split('?')[0]}?machine=${machine.id}`;
+  useEffect(() => {
+    if (canvasRef.current) {
+      QRCode.toCanvas(canvasRef.current, url, { width: 220, margin: 2, color: { dark: '#1a56db', light: '#ffffff' } });
+    }
+  }, [url]);
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" onClick={e => e.stopPropagation()}>
+        <div style={{ fontSize: 32, marginBottom: 8 }}>{machine.emoji}</div>
+        <div className="modal-title">{machine.name}</div>
+        <div className="modal-sub"><span className="tag">{machine.id}</span></div>
+        <div style={{ margin: '16px auto', display: 'flex', justifyContent: 'center' }}>
+          <canvas ref={canvasRef} style={{ borderRadius: 8 }} />
+        </div>
+        <div style={{ fontSize: 11, color: '#9ca3af', marginBottom: 12, wordBreak: 'break-all', padding: '0 8px' }}>{url}</div>
+        <button className="btn btn-outline btn-block modal-close" onClick={onClose}>Close</button>
+      </div>
+    </div>
+  );
+}
+
+// ── MACHINE LIST ──────────────────────────────────────────────────────────
+function MachineList({ onSelect, onQR, complaints, machineStatuses }) {
+  return (
+    <div className="page" style={{ paddingTop: 16 }}>
+      <p className="section-title">All Machines</p>
+      <div className="card" style={{ padding: 0 }}>
+        {MACHINES.map(m => {
+          const openCount = complaints.filter(c => c.machineId === m.id && c.status === 'Open').length;
+          const currentStatus = machineStatuses[m.id] || m.status;
+          return (
+            <div key={m.id} className="machine-card" onClick={() => onSelect(m)}>
+              <div className="machine-img">{m.emoji}</div>
+              <div className="machine-info">
+                <div className="machine-name">{m.name}</div>
+                <div className="machine-id">{m.id}</div>
+                <div style={{ marginTop: 6, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <BadgeStatus status={currentStatus} />
+                  {openCount > 0 && <span className="badge" style={{ background: '#fee2e2', color: '#be2323', fontWeight: 700 }}>⚠ {openCount} open</span>}
+                </div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
+                <button className="btn btn-outline btn-sm" onClick={e => { e.stopPropagation(); onQR(m); }} title="Show QR Code">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3M14 20h7M17 17h4"/></svg>
+                  QR
+                </button>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#d1d5db" strokeWidth="2" className="machine-chevron"><path d="M9 18l6-6-6-6"/></svg>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── COMPLAINT FORM ────────────────────────────────────────────────────────
+function ComplaintForm({ machine, onSubmit, onBack }) {
+  const [form, setForm] = useState({ date: new Date().toISOString().split('T')[0], problem: '', reportedBy: '', photoName: '' });
+  const fileRef = useRef(null);
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.problem.trim() || !form.reportedBy.trim()) { showToast('Please fill all required fields'); return; }
+    onSubmit({ ...form, machineId: machine.id, machineName: machine.name });
+    showToast('Complaint submitted successfully!');
+    onBack();
+  };
+  return (
+    <div className="page">
+      <p className="section-title">Report a Complaint</p>
+      <div className="card" style={{ padding: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 16, padding: '10px 12px', background: '#e8f0fe', borderRadius: 8 }}>
+          <span style={{ fontSize: 24 }}>{machine.emoji}</span>
+          <div>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>{machine.name}</div>
+            <div style={{ fontSize: 12, color: '#6b7280' }}>{machine.id}</div>
+          </div>
+        </div>
+        <form onSubmit={submit}>
+          <div className="form-group">
+            <label className="form-label">Date *</label>
+            <input type="date" className="form-control" value={form.date} onChange={e => set('date', e.target.value)} required />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Problem Description *</label>
+            <textarea className="form-control" placeholder="Describe the issue in detail..." value={form.problem} onChange={e => set('problem', e.target.value)} required />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Photo (optional)</label>
+            <div className="photo-upload" onClick={() => fileRef.current.click()}>
+              <input type="file" ref={fileRef} accept="image/*" onChange={e => set('photoName', e.target.files[0]?.name || '')} />
+              <div style={{ fontSize: 28 }}>📷</div>
+              <div className="photo-upload-text">{form.photoName || 'Tap to upload a photo'}</div>
+            </div>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Reported By *</label>
+            <input type="text" className="form-control" placeholder="Enter your name" value={form.reportedBy} onChange={e => set('reportedBy', e.target.value)} required />
+          </div>
+          <button type="submit" className="btn btn-primary btn-block" style={{ marginTop: 8 }}>Submit Complaint</button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ── MACHINE DETAIL ────────────────────────────────────────────────────────
+function MachineDetail({ machine, complaints, onComplaint, onBack, onUpdateComplaint, machineStatuses, onStatusChange }) {
+  const [editId, setEditId] = useState(null);
+  const [editData, setEditData] = useState({ status: '', action: '' });
+  const mComplaints = complaints.filter(c => c.machineId === machine.id).sort((a,b) => b.date.localeCompare(a.date));
+  const currentStatus = machineStatuses[machine.id] || machine.status;
+
+  const startEdit = (c) => { setEditId(c.id); setEditData({ status: c.status, action: c.actionTaken || '' }); };
+  const saveEdit = (id) => {
+    onUpdateComplaint(id, { status: editData.status, actionTaken: editData.action });
+    setEditId(null);
+    showToast('Complaint updated!');
+  };
+
+  return (
+    <div>
+      <div style={{ background: '#e8f0fe', height: 180, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 72 }}>{machine.emoji}</div>
+      <div className="machine-detail-header">
+        <div className="machine-detail-name">{machine.name}</div>
+        <div className="machine-detail-id">{machine.id}</div>
+        <div style={{ marginTop: 8, display: 'flex', gap: 8, alignItems: 'center' }}>
+          <BadgeStatus status={currentStatus} />
+          <select style={{ fontSize: 12, padding: '3px 8px', border: '1px solid #e5e7eb', borderRadius: 6, fontFamily: 'inherit', color: '#374151', marginLeft: 4 }}
+            value={currentStatus} onChange={e => { onStatusChange(machine.id, e.target.value); showToast('Machine status updated'); }}>
+            <option>Running</option><option>Breakdown</option><option>Maintenance</option>
+          </select>
+        </div>
+      </div>
+      <div className="page" style={{ paddingTop: 4 }}>
+        <p className="section-title">Machine Details</p>
+        <div className="card" style={{ padding: '4px 16px' }}>
+          <div className="detail-row"><div className="detail-label">Machine ID</div><div className="detail-value tag">{machine.id}</div></div>
+          <div className="detail-row"><div className="detail-label">Location</div><div className="detail-value">{machine.location}</div></div>
+          <div className="detail-row"><div className="detail-label">Installed On</div><div className="detail-value">{new Date(machine.installDate).toLocaleDateString('en-IN', { day:'numeric', month:'long', year:'numeric' })}</div></div>
+          <div className="detail-row"><div className="detail-label">Status</div><div className="detail-value"><BadgeStatus status={currentStatus} /></div></div>
+        </div>
+
+        <button className="btn btn-primary btn-block" style={{ marginTop: 16 }} onClick={() => onComplaint(machine)}>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14"/></svg>
+          Report a Complaint
+        </button>
+
+        <p className="section-title" style={{ marginTop: 24 }}>Maintenance History ({mComplaints.length})</p>
+        {mComplaints.length === 0
+          ? <div className="empty"><div className="empty-icon">✅</div><div className="empty-text">No complaints yet. Machine is running well!</div></div>
+          : mComplaints.map(c => (
+            <div className="complaint-item" key={c.id}>
+              <div className="complaint-header">
+                <div>
+                  <div style={{ fontSize: 12, color: '#9ca3af', marginBottom: 3 }}>{new Date(c.date).toLocaleDateString('en-IN', {day:'numeric',month:'short',year:'numeric'})}</div>
+                  <div style={{ fontSize: 11, color: '#c4b5a0', fontFamily: 'DM Mono' }}>#{c.id}</div>
+                </div>
+                <BadgeStatus status={c.status} />
+              </div>
+              <div className="complaint-problem">{c.problem}</div>
+              <div className="complaint-meta">Reported by: <strong>{c.reportedBy}</strong></div>
+              {c.actionTaken && <div className="complaint-action">✅ {c.actionTaken}</div>}
+              {editId === c.id ? (
+                <div className="update-form">
+                  <div className="form-group" style={{ marginBottom: 10 }}>
+                    <label className="form-label" style={{ fontSize: 12 }}>Status</label>
+                    <select className="form-control" style={{ fontSize: 13 }} value={editData.status} onChange={e => setEditData(d => ({ ...d, status: e.target.value }))}>
+                      <option>Open</option><option>In Progress</option><option>Completed</option>
+                    </select>
+                  </div>
+                  <div className="form-group" style={{ marginBottom: 10 }}>
+                    <label className="form-label" style={{ fontSize: 12 }}>Action Taken</label>
+                    <textarea className="form-control" style={{ fontSize: 13, minHeight: 60 }} placeholder="Describe what was done..." value={editData.action} onChange={e => setEditData(d => ({ ...d, action: e.target.value }))} />
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button className="btn btn-success btn-sm" onClick={() => saveEdit(c.id)}>Save</button>
+                    <button className="btn btn-outline btn-sm" onClick={() => setEditId(null)}>Cancel</button>
+                  </div>
+                </div>
+              ) : (
+                <button className="btn btn-outline btn-sm" style={{ marginTop: 10 }} onClick={() => startEdit(c)}>✏️ Update Status</button>
+              )}
+            </div>
+          ))
+        }
+      </div>
+    </div>
+  );
+}
+
+// ── ADD COMPLAINT (standalone page) ──────────────────────────────────────
+function NewComplaintPage({ complaints, onSubmit }) {
+  const [selectedMachine, setSelectedMachine] = useState(null);
+  const [form, setForm] = useState({ date: new Date().toISOString().split('T')[0], problem: '', reportedBy: '', machineId: '' });
+  const fileRef = useRef(null);
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.machineId || !form.problem.trim() || !form.reportedBy.trim()) { showToast('Please fill all required fields'); return; }
+    const machine = MACHINES.find(m => m.id === form.machineId);
+    onSubmit({ ...form, machineName: machine?.name });
+    showToast('Complaint submitted!');
+    setForm({ date: new Date().toISOString().split('T')[0], problem: '', reportedBy: '', machineId: '' });
+  };
+
+  return (
+    <div className="page">
+      <p className="section-title">New Complaint</p>
+      <div className="card" style={{ padding: 16 }}>
+        <form onSubmit={submit}>
+          <div className="form-group">
+            <label className="form-label">Machine *</label>
+            <select className="form-control" value={form.machineId} onChange={e => set('machineId', e.target.value)} required>
+              <option value="">Select machine...</option>
+              {MACHINES.map(m => <option key={m.id} value={m.id}>{m.name} ({m.id})</option>)}
+            </select>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Date *</label>
+            <input type="date" className="form-control" value={form.date} onChange={e => set('date', e.target.value)} required />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Problem Description *</label>
+            <textarea className="form-control" placeholder="Describe the issue in detail..." value={form.problem} onChange={e => set('problem', e.target.value)} required />
+          </div>
+          <div className="form-group">
+            <label className="form-label">Photo (optional)</label>
+            <div className="photo-upload" onClick={() => fileRef.current.click()}>
+              <input type="file" ref={fileRef} accept="image/*" />
+              <div style={{ fontSize: 28 }}>📷</div>
+              <div className="photo-upload-text">Tap to upload a photo</div>
+            </div>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Reported By *</label>
+            <input type="text" className="form-control" placeholder="Your name" value={form.reportedBy} onChange={e => set('reportedBy', e.target.value)} required />
+          </div>
+          <button type="submit" className="btn btn-primary btn-block" style={{ marginTop: 8 }}>Submit Complaint</button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+// ── ALL COMPLAINTS ────────────────────────────────────────────────────────
+function AllComplaints({ complaints, onUpdate }) {
+  const [filter, setFilter] = useState('All');
+  const [editId, setEditId] = useState(null);
+  const [editData, setEditData] = useState({ status: '', action: '' });
+  const statuses = ['All', 'Open', 'In Progress', 'Completed'];
+  const filtered = filter === 'All' ? complaints : complaints.filter(c => c.status === filter);
+  const sorted = [...filtered].sort((a,b) => b.date.localeCompare(a.date));
+
+  const startEdit = (c) => { setEditId(c.id); setEditData({ status: c.status, action: c.actionTaken || '' }); };
+  const saveEdit = (id) => { onUpdate(id, { status: editData.status, actionTaken: editData.action }); setEditId(null); showToast('Updated!'); };
+
+  const getMachineName = (id) => MACHINES.find(m => m.id === id)?.name || id;
+  const getMachineEmoji = (id) => MACHINES.find(m => m.id === id)?.emoji || '🔧';
+
+  return (
+    <div className="page">
+      <p className="section-title">All Complaints ({complaints.length})</p>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 16 }}>
+        {statuses.map(s => (
+          <button key={s} onClick={() => setFilter(s)} className="btn btn-sm" style={{ background: filter === s ? 'var(--primary)' : '#fff', color: filter === s ? '#fff' : 'var(--gray-600)', border: '1px solid var(--gray-200)' }}>{s}</button>
+        ))}
+      </div>
+      {sorted.length === 0
+        ? <div className="empty"><div className="empty-icon">🎉</div><div className="empty-text">No complaints in this category!</div></div>
+        : sorted.map(c => (
+          <div className="complaint-item" key={c.id}>
+            <div className="complaint-header">
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <span style={{ fontSize: 20 }}>{getMachineEmoji(c.machineId)}</span>
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>{getMachineName(c.machineId)}</div>
+                  <div style={{ fontSize: 11, color: '#9ca3af' }}>{new Date(c.date).toLocaleDateString('en-IN', {day:'numeric',month:'short',year:'numeric'})}</div>
+                </div>
+              </div>
+              <BadgeStatus status={c.status} />
+            </div>
+            <div className="complaint-problem">{c.problem}</div>
+            <div className="complaint-meta">By: <strong>{c.reportedBy}</strong> · <span className="tag" style={{ fontSize: 10 }}>{c.id}</span></div>
+            {c.actionTaken && <div className="complaint-action">✅ {c.actionTaken}</div>}
+            {editId === c.id ? (
+              <div className="update-form">
+                <div className="form-group" style={{ marginBottom: 10 }}>
+                  <label className="form-label" style={{ fontSize: 12 }}>Status</label>
+                  <select className="form-control" style={{ fontSize: 13 }} value={editData.status} onChange={e => setEditData(d => ({ ...d, status: e.target.value }))}>
+                    <option>Open</option><option>In Progress</option><option>Completed</option>
+                  </select>
+                </div>
+                <div className="form-group" style={{ marginBottom: 10 }}>
+                  <label className="form-label" style={{ fontSize: 12 }}>Action Taken</label>
+                  <textarea className="form-control" style={{ fontSize: 13, minHeight: 60 }} placeholder="What was done to fix this?" value={editData.action} onChange={e => setEditData(d => ({ ...d, action: e.target.value }))} />
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button className="btn btn-success btn-sm" onClick={() => saveEdit(c.id)}>Save</button>
+                  <button className="btn btn-outline btn-sm" onClick={() => setEditId(null)}>Cancel</button>
+                </div>
+              </div>
+            ) : (
+              <button className="btn btn-outline btn-sm" style={{ marginTop: 10 }} onClick={() => startEdit(c)}>✏️ Update Status</button>
+            )}
+          </div>
+        ))
+      }
+    </div>
+  );
+}
+
+// ── DASHBOARD ─────────────────────────────────────────────────────────────
+function Dashboard({ complaints, machineStatuses }) {
+  const open = complaints.filter(c => c.status === 'Open').length;
+  const inProgress = complaints.filter(c => c.status === 'In Progress').length;
+  const completed = complaints.filter(c => c.status === 'Completed').length;
+  const getStatus = (m) => machineStatuses[m.id] || m.status;
+  const running = MACHINES.filter(m => getStatus(m) === 'Running').length;
+  const breakdown = MACHINES.filter(m => getStatus(m) === 'Breakdown').length;
+  const maintenance = MACHINES.filter(m => getStatus(m) === 'Maintenance').length;
+
+  return (
+    <div className="page">
+      <p className="section-title">Overview</p>
+      <div className="stats-grid">
+        <div className="stat-card"><div className="stat-label">Total Machines</div><div className="stat-value blue">{MACHINES.length}</div></div>
+        <div className="stat-card"><div className="stat-label">Running</div><div className="stat-value green">{running}</div></div>
+        <div className="stat-card"><div className="stat-label">Breakdown</div><div className="stat-value red">{breakdown}</div></div>
+        <div className="stat-card"><div className="stat-label">Maintenance</div><div className="stat-value amber">{maintenance}</div></div>
+      </div>
+
+      <p className="section-title" style={{ marginTop: 20 }}>Complaints</p>
+      <div className="stats-grid">
+        <div className="stat-card"><div className="stat-label">Open</div><div className="stat-value red">{open}</div></div>
+        <div className="stat-card"><div className="stat-label">In Progress</div><div className="stat-value" style={{ color: '#0369a1' }}>{inProgress}</div></div>
+        <div className="stat-card"><div className="stat-label">Completed</div><div className="stat-value green">{completed}</div></div>
+        <div className="stat-card"><div className="stat-label">Total</div><div className="stat-value">{complaints.length}</div></div>
+      </div>
+
+      <p className="section-title" style={{ marginTop: 20 }}>Machine Status</p>
+      <div className="card" style={{ padding: 0 }}>
+        {MACHINES.map(m => {
+          const st = getStatus(m);
+          const mOpen = complaints.filter(c => c.machineId === m.id && c.status === 'Open').length;
+          return (
+            <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px', borderBottom: '1px solid #f3f4f6' }}>
+              <span style={{ fontSize: 24 }}>{m.emoji}</span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 600 }}>{m.name}</div>
+                <div style={{ fontSize: 12, color: '#9ca3af' }}>{m.location}</div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <BadgeStatus status={st} />
+                {mOpen > 0 && <div style={{ fontSize: 11, color: '#be2323', marginTop: 3 }}>⚠ {mOpen} open</div>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <p className="section-title" style={{ marginTop: 20 }}>Recent Complaints</p>
+      {[...complaints].sort((a,b) => b.date.localeCompare(a.date)).slice(0,3).map(c => {
+        const m = MACHINES.find(x => x.id === c.machineId);
+        return (
+          <div key={c.id} style={{ display: 'flex', gap: 10, padding: '10px 0', borderBottom: '1px solid #f3f4f6', alignItems: 'flex-start' }}>
+            <span style={{ fontSize: 20, marginTop: 2 }}>{m?.emoji || '🔧'}</span>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 13, fontWeight: 500 }}>{m?.name}</div>
+              <div style={{ fontSize: 12, color: '#6b7280', marginTop: 2 }}>{c.problem.substring(0, 60)}{c.problem.length > 60 ? '…' : ''}</div>
+              <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 3 }}>{new Date(c.date).toLocaleDateString('en-IN', {day:'numeric',month:'short'})}</div>
+            </div>
+            <BadgeStatus status={c.status} />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ── APP ───────────────────────────────────────────────────────────────────
+function App() {
+  const [tab, setTab] = useState('machines');
+  const [selectedMachine, setSelectedMachine] = useState(null);
+  const [showComplaintFor, setShowComplaintFor] = useState(null);
+  const [qrMachine, setQrMachine] = useState(null);
+  const [complaints, setComplaints] = useState(getComplaints);
+  const [machineStatuses, setMachineStatuses] = useState(getMachineStatus);
+  const [navStack, setNavStack] = useState([]);
+
+  // Check URL for QR scan
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const mid = params.get('machine');
+    if (mid) {
+      const m = MACHINES.find(x => x.id === mid);
+      if (m) { setSelectedMachine(m); setNavStack(['machines']); setTab('machines'); }
+    }
+  }, []);
+
+  useEffect(() => { saveComplaints(complaints); }, [complaints]);
+  useEffect(() => { saveMachineStatus(machineStatuses); }, [machineStatuses]);
+
+  const addComplaint = (data) => {
+    const newC = { id: `C${String(complaints.length + 1).padStart(3,'0')}`, ...data, status: 'Open', actionTaken: '' };
+    setComplaints(prev => [newC, ...prev]);
+  };
+
+  const updateComplaint = (id, updates) => {
+    setComplaints(prev => prev.map(c => c.id === id ? { ...c, ...updates } : c));
+  };
+
+  const updateMachineStatus = (machineId, status) => {
+    setMachineStatuses(prev => ({ ...prev, [machineId]: status }));
+  };
+
+  const goBack = () => {
+    if (showComplaintFor) { setShowComplaintFor(null); return; }
+    if (selectedMachine) { setSelectedMachine(null); return; }
+  };
+
+  const inDetail = selectedMachine && !showComplaintFor;
+  const inComplaint = !!showComplaintFor;
+  const showBack = inDetail || inComplaint;
+
+  let pageTitle = 'Machine History Card System';
+  if (inComplaint) pageTitle = 'Report Complaint';
+  else if (inDetail) pageTitle = selectedMachine.name;
+  else if (tab === 'dashboard') pageTitle = 'Dashboard';
+  else if (tab === 'complaints') pageTitle = 'All Complaints';
+  else if (tab === 'new') pageTitle = 'New Complaint';
+
+  return (
+    <div>
+      <div className="nav">
+        <div className="nav-header">
+          {showBack && (
+            <button className="nav-back" onClick={goBack}>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+              Back
+            </button>
+          )}
+          <div className="nav-title" style={{ fontSize: showBack ? 15 : 15, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pageTitle}</div>
+          {!showBack && <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+            <span style={{ fontSize: 12, background: 'rgba(255,255,255,0.2)', padding: '3px 8px', borderRadius: 6 }}>🏭 5</span>
+          </div>}
+        </div>
+        {!showBack && (
+          <div className="nav-tabs">
+            {[
+              { id: 'dashboard', label: 'Dashboard', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> },
+              { id: 'machines', label: 'Machines', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2l9 7v6l-9 7L3 15V9z"/><path d="M12 2v14M3 9l9 4 9-4"/></svg> },
+              { id: 'new', label: 'Report', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg> },
+              { id: 'complaints', label: 'History', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg> },
+            ].map(t => (
+              <button key={t.id} className={`nav-tab ${tab === t.id ? 'active' : ''}`} onClick={() => { setTab(t.id); setSelectedMachine(null); setShowComplaintFor(null); }}>
+                {t.icon}{t.label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Page content */}
+      {showComplaintFor ? (
+        <ComplaintForm machine={showComplaintFor} onSubmit={addComplaint} onBack={() => setShowComplaintFor(null)} />
+      ) : selectedMachine ? (
+        <MachineDetail
+          machine={selectedMachine}
+          complaints={complaints}
+          onComplaint={(m) => setShowComplaintFor(m)}
+          onBack={() => setSelectedMachine(null)}
+          onUpdateComplaint={updateComplaint}
+          machineStatuses={machineStatuses}
+          onStatusChange={updateMachineStatus}
+        />
+      ) : tab === 'dashboard' ? (
+        <Dashboard complaints={complaints} machineStatuses={machineStatuses} />
+      ) : tab === 'machines' ? (
+        <MachineList onSelect={m => { setSelectedMachine(m); setShowComplaintFor(null); }} onQR={setQrMachine} complaints={complaints} machineStatuses={machineStatuses} />
+      ) : tab === 'new' ? (
+        <NewComplaintPage complaints={complaints} onSubmit={addComplaint} />
+      ) : tab === 'complaints' ? (
+        <AllComplaints complaints={complaints} onUpdate={updateComplaint} />
+      ) : null}
+
+      {/* QR Modal */}
+      {qrMachine && <QRModal machine={qrMachine} onClose={() => setQrMachine(null)} />}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
